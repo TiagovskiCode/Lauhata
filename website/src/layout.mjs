@@ -365,12 +365,12 @@ function footer(t, { home = false, page = "" } = {}) {
 
 // The loading screen: shown once per visit, on whichever page the visitor lands first (later pages open straight away).
 // The bar follows what the page really needs before it can be shown (the first photograph, the fonts, the page itself), a minimum
-// of 1.9 s so it reads as an opening and not a flash, never more than 4.5 s. Then it lifts like a curtain and the hero enters.
+// of 0.8 s from the first paint (so it never reads as a flash) and never more than 3 s: it waits for the page, never the other way round. Then it lifts like a curtain and the hero enters.
 // Without JavaScript it is never shown. window.LAUHATA_INTRO resolves as it lifts.
 const LOADER_JS = `(function () {
   var d = document, l = d.getElementById("ldr"), h = d.documentElement;
   try { if (sessionStorage.getItem("lh-intro")) { l.remove(); return; } sessionStorage.setItem("lh-intro", "1"); } catch (e) {}
-  var rm = matchMedia("(prefers-reduced-motion: reduce)").matches, t0 = Date.now(), MIN = rm ? 500 : 1900;
+  var rm = matchMedia("(prefers-reduced-motion: reduce)").matches, t0 = Date.now(), MIN = rm ? 300 : 800;
   var fill = l.querySelector(".ldr-fill"), shown = 0;
   var set = function (p) { if (p > shown) { shown = Math.min(1, p); fill.style.transform = "scaleX(" + shown + ")"; } };
   h.classList.add("is-intro");
@@ -384,9 +384,9 @@ const LOADER_JS = `(function () {
       setTimeout(function () {
         l.classList.add("is-out"); h.classList.remove("is-intro"); done();
         setTimeout(function () { l.remove(); }, rm ? 400 : 1200);
-      }, rm ? 0 : 420);
+      }, rm ? 0 : 260);
     };
-    setTimeout(go, 4500);
+    setTimeout(go, 3000);
     var ready = function () {
       var img = d.querySelector(".cine-hero img, main img"), wait = [];
       if (img) wait.push(img.decode ? img.decode().catch(function () {}) : new Promise(function (r) { if (img.complete) r(); else img.onload = img.onerror = r; }));

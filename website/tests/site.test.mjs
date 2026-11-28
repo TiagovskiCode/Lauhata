@@ -533,7 +533,7 @@ test("Phase 4: the home page opens with the brand, held only until the hero phot
     const h = read(f);
     assert.ok(/<div class="ldr" id="ldr" aria-hidden="true">/.test(h), f + ": no opening");
     assert.ok(/<noscript><style>\.ldr\{display:none!important\}<\/style><\/noscript>/.test(h), f + ": without JavaScript the opening would never lift");
-    assert.ok(/setTimeout\(go, 4500\)/.test(h) && /decode/.test(h) && /class="ldr-fill"/.test(h), f + ": the loading screen follows what the page needs, never longer than 4.5 s");
+    assert.ok(/setTimeout\(go, 3000\)/.test(h) && /decode/.test(h) && /class="ldr-fill"/.test(h), f + ": the loading screen follows what the page needs, never longer than 3 s");
     assert.ok(!/%<\/|\d+%/.test(h.match(/<div class="ldr"[\s\S]*?<\/div><\/div>/)[0]), f + ": a percentage in the opening");
     const main = h.match(/<main[\s\S]*?<\/main>/)[0];
     const order = ["especial", "bem-vindo", "dia", "cozinha", "quartos", "experiencias", "arredores"].map((id) => main.indexOf(`id="${id}"`));

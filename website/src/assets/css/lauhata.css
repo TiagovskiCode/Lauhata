@@ -3715,3 +3715,30 @@ section.menu .menu-body .menu-group { text-align: left; }
   .ldr.is-out .ldr-in { transform: none; }
   .ldr-bar { animation: none; }
 }
+
+/* ==================== Premium overhaul (29 Nov): audit fixes ==================== */
+/* Six reasons on phones: two compact columns instead of a stacked list that took almost two screens of deep blue. */
+@media (max-width: 699px) {
+  .sp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.1rem; border-top: 0; }
+  .sp-item { padding: 1.15rem 0 1.25rem; border-bottom: 0; border-top: 1px solid var(--sp-line); }
+  .sp-ic { width: 2.2rem; height: 2.2rem; }
+  .sp-ic .icon { width: 1rem; height: 1rem; }
+  .sp-item h3 { margin: 0.75rem 0 0.35rem; font-size: var(--fs-l); line-height: 1.15; }
+  .sp-item p { font-size: var(--fs-s); line-height: 1.5; }
+  .sp { padding-block: 2.4rem 2.6rem !important; }
+}
+/* The menu: categories closer together (the gap was ~140 px of empty paper between each). */
+section.menu .menu-cat { padding-block: clamp(1.6rem, 2.6vw, 2.4rem) !important; }
+section.menu .menu-cat + .menu-cat { margin-top: 0 !important; }
+/* The category bar on phones and tablets: the resting labels were 3.3:1 against the bar; now readable (WCAG AA). */
+@media (max-width: 999px) {
+  section.menu .menu-tabs a { color: color-mix(in srgb, var(--ink) 78%, var(--paper)); }
+  section.menu .menu-tabs a[aria-current="true"] { color: var(--ink); }
+}
+/* A day at Lauhata: the pinned scroll is a little shorter (three meals, two screens of travel instead of three). */
+@media (min-width: 900px) and (min-height: 560px) { html.js.cine-motion .day { height: 250svh; } }
+/* Loading screen: a quicker curtain. */
+.ldr { transition-duration: 0.8s, 0.8s, 0s !important; transition-delay: 0s, 0s, 0.8s !important; }
+/* Phones: the back-to-top circle sat over the right-hand column (the menu's "Add" buttons, form fields). The bottom action bar
+   and the phone's own scroll-to-top cover it there, so it is shown from 700 px up only. */
+@media (max-width: 699px) { .to-top, .to-top.is-on { display: none !important; } }

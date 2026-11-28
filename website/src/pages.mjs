@@ -841,7 +841,7 @@ ${pageHero(t, { title: D.title, lead: D.lead, image: "coastMountains", pos: "50%
 <section class="section dsc-places" aria-labelledby="dsc-places-title">
   <div class="wrap"><h2 id="dsc-places-title" class="ab-title">${esc(D.placesTitle)}</h2></div>
   <div class="dg">${D.places.map((p, i) => `<article class="dg-place dg-${i}" aria-labelledby="dg-${i}">
-    <figure class="dg-media" data-tide>${figure(t, PLACE_PHOTOS[i], { sizes: "(min-width: 900px) 60vw, 100vw", credit: true })}</figure>
+    <figure class="dg-media" data-tide>${figure(t, PLACE_PHOTOS[i], { sizes: i === 1 ? "100vw" : "(min-width: 900px) 60vw, 100vw", credit: true })}</figure>
     <div class="dg-text">
       <h3 id="dg-${i}">${esc(p.name)}</h3>
       <p>${esc(p.text)}</p>
