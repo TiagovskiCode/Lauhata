@@ -1058,6 +1058,47 @@
     }));
   }
 
+  // ---------- Accordion gallery (React Bits "AccordionGallery", ported to plain JS + CSS, no GSAP) ----------
+  // One panel is open at a time; CSS animates the widths (flex-grow), the 3D tilt of the closed panels, their grey-and-dim, the image
+  // drift and the caption. The script only decides which panel is open: on hover (real pointers), on focus, on tap or click, and with the
+  // arrow keys, Home and End. Nothing runs between those events, so there is no animation loop to clean up.
+  $$("[data-accordion]").forEach((acc) => {
+    const panels = $$("[data-acc-panel]", acc);
+    if (!panels.length) return;
+    const n = panels.length;
+    const ratio = 0.52; // the open panel takes about half of the row
+    acc.style.setProperty("--acc-grow", n > 1 ? ((ratio * (n - 1)) / (1 - ratio)).toFixed(3) : "1");
+    let active = -1;
+    const open = (i) => {
+      i = (i + n) % n;
+      if (i === active) return;
+      active = i;
+      panels.forEach((p, k) => {
+        const on = k === i;
+        p.classList.toggle("is-open", on);
+        p.dataset.side = on ? "" : k < i ? "before" : "after";
+        p.style.setProperty("--acc-drift", String(Math.max(-1.5, Math.min(1.5, i - k))));
+        if (on) p.setAttribute("aria-current", "true"); else p.removeAttribute("aria-current");
+      });
+    };
+    const hover = window.matchMedia("(hover: hover) and (pointer: fine)");
+    panels.forEach((p, i) => {
+      p.addEventListener("pointerenter", () => { if (hover.matches) open(i); });
+      p.addEventListener("focus", () => open(i));
+      p.addEventListener("click", () => open(i));
+      p.addEventListener("keydown", (e) => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        let to = step ? i + step : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : null;
+        if (to === null) return;
+        e.preventDefault();
+        to = (to + n) % n;
+        panels[to].focus();
+      });
+    });
+    open(Math.min(n - 1, Math.max(0, Number(acc.dataset.default) || 0)));
+    acc.classList.add("is-ready");
+  });
+
   // Reached the end without an error: the reveal states set by ".js" can all be resolved, so keep them.
   clearTimeout(failsafe);
 })();

@@ -108,8 +108,8 @@ test("the home page: no Discover section, no individual review cards, exactly tw
   const h = read("index.html");
   assert.ok(!/rs-discover/.test(h), "Discover section is on the home page");
   assert.ok(!/class="rv-cards"/.test(h), "individual review cards are back");
-  assert.equal([...h.matchAll(/class="rv-score rv-(tripadvisor|booking)/g)].length, 2, "two platform boxes");
-  assert.ok(/class="rv-score rv-own-card"[^>]*data-open-feedback/.test(h), "the third box is the feedback call to action");
+  assert.equal([...h.matchAll(/<a class="hm-score" href="https:\/\/www\.(tripadvisor|booking)\./g)].length, 2, "two platform boxes");
+  assert.ok(/class="hm-score hm-feedback"[^>]*data-open-feedback/.test(h), "the third box is the feedback call to action");
   assert.ok(/descobrir-liquica/.test(read("pt/index.html")), "Discover must stay reachable in PT");
   assert.ok(/discover-liquica/.test(h), "Discover must stay reachable in EN");
 });
@@ -138,7 +138,7 @@ test("the stay page shows two room presentations with Lauhata's own photographs 
 
 test("the reviews section does not share the dark ground of the footer", () => {
   const h = read("index.html");
-  assert.ok(/<section class="section reviews-ed" id="opinioes"/.test(h) && !/reviews-ed is-dark/.test(h));
+  assert.ok(/<section class="hm-sec hm-reviews" id="opinioes"/.test(h) && !/hm-reviews is-dark/.test(h));
 });
 
 test("Our Story: the title is sticky only inside the two-column grid", () => {
@@ -222,19 +222,20 @@ test("the home page: three equal doors, the day with the real kitchen hours, eig
   const [b, m] = site.restaurantHours.map((x) => x.hours.split("–"));
   for (const [f, from, until] of [["index.html", "from ", "until "], ["pt/index.html", "desde as ", "até às "]]) {
     const h = read(f);
-    assert.equal([...h.matchAll(/<a class="we-door"/g)].length, 3, f);
-    const day = h.match(/<section class="day"[\s\S]*?<\/section>/)[0];
+    // Nov 2026 (client): the three doors became one text about Lauhata with a photograph beside it.
+    assert.ok(/<section class="hm-sec hm-welcome"[\s\S]*?class="hm-wl-text"[\s\S]*?class="hm-wl-media"/.test(h), f + ": the welcome text and its photograph");
+    const day = h.match(/<section class="hm-day"[\s\S]*?<\/section>/)[0];
     const when = [...day.matchAll(/<p class="ds-when"><span class="di-when">([^<]+)</g)].map((x) => x[1]);
     assert.deepEqual(when, [b.join("–"), from + m[0], until + m[1]], f + ": the three meals carry the hours of site.mjs");
     assert.equal([...day.matchAll(/data-day-step/g)].length, 3, f + ": three meals");
-    assert.equal([...day.matchAll(/data-day-go=/g)].length, 3, f + ": three labels on the progress line");
-    assert.equal([...h.matchAll(/<li class="kt-dish">/g)].length, 8, f + ": eight dishes");
-    const cards = [...h.matchAll(/<article class="rc"[\s\S]*?<\/article>/g)].map((x) => x[0]);
+    assert.ok(!/data-day-go=/.test(day), f + ": the day is one screen now (Nov 2026), no pinned progress line");
+    assert.equal([...h.matchAll(/<li class="hm-dish"/g)].length, 8, f + ": eight dishes");
+    const cards = [...h.matchAll(/<article class="hm-room"[\s\S]*?<\/article>/g)].map((x) => x[0]);
     assert.equal(cards.length, 2, f + ": two rooms");
-    for (const c of cards) for (const part of ["rc-media", "rc-name", "rc-price", "rc-desc", "rc-facts", "rc-actions", "data-book-open=\"room\""]) assert.ok(c.includes(part), f + ": a room card lacks " + part);
-    assert.equal([...h.match(/<ul class="sp-grid"[\s\S]*?<\/ul>/)[0].matchAll(/<li class="sp-item"/g)].length, 6, f + ": six reasons in one strip");
-    assert.equal([...h.match(/<section class="section fq"[\s\S]*?<\/section>/)[0].matchAll(/<details name="faq-home">/g)].length, 5, f + ": five questions");
-    assert.ok(/#faq"/.test(h.match(/<section class="section fq"[\s\S]*?<\/section>/)[0]), f + ": the way to all the questions");
+    for (const c of cards) for (const part of ["hm-room-media", "hm-room-name", "hm-room-price", "hm-room-desc", "hm-room-facts", "hm-room-actions", "data-book-open=\"room\""]) assert.ok(c.includes(part), f + ": a room card lacks " + part);
+    assert.equal([...h.match(/<ul class="hm-facts"[\s\S]*?<\/ul>/)[0].matchAll(/<li class="hm-fact"/g)].length, 6, f + ": six reasons in one strip");
+    assert.equal([...h.match(/<section class="hm-sec hm-faq"[\s\S]*?<\/section>/)[0].matchAll(/<details name="faq-home">/g)].length, 5, f + ": five questions");
+    assert.ok(/#faq"/.test(h.match(/<section class="hm-sec hm-faq"[\s\S]*?<\/section>/)[0]), f + ": the way to all the questions");
     const main = h.match(/<main[\s\S]*?<\/main>/)[0];
     const ids = [...main.matchAll(/<section class="([^"]+)"/g)].map((x) => x[1]);
     assert.equal(new Set(ids).size, ids.length, f + ": a section appears twice");
@@ -269,9 +270,9 @@ test("the hero is exactly one screen and the ghost button keeps a readable hover
 
 test("the kitchen on the home page is a printed list: eight different dishes, each with its price", () => {
   for (const f of ["index.html", "pt/index.html"]) {
-    const dishes = [...read(f).matchAll(/<li class="kt-dish">[\s\S]*?<\/li>/g)].map((m) => m[0]);
-    assert.equal(new Set(dishes.map((d) => d.match(/<h3 class="dl-name">([^<]+)/)[1])).size, 8, f);
-    for (const d of dishes) assert.ok(/class="dl-price"><b>\$\d/.test(d), f + ": a dish without a price");
+    const dishes = [...read(f).matchAll(/<li class="hm-dish"[\s\S]*?<\/li>/g)].map((m) => m[0]);
+    assert.equal(new Set(dishes.map((d) => d.match(/<h3 class="hm-dish-name">([^<]+)/)[1])).size, 8, f);
+    for (const d of dishes) assert.ok(/class="hm-dish-price">\$\d/.test(d), f + ": a dish without a price");
   }
 });
 
@@ -283,7 +284,7 @@ test("the footer carries the large LAUHATA signature above the legal line", () =
 
 test("quick add: each dish on the home page has an order button wired to a dish that the cart script knows", () => {
   const h = read("index.html");
-  const ids = [...h.matchAll(/class="d-add kt-add" type="button" data-add="([^"]+)"/g)].map((m) => m[1]);
+  const ids = [...h.matchAll(/class="d-add hm-add" type="button" data-add="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(ids.length, 8);
   const menu = JSON.parse(h.match(/window\.LAUHATA_MENU\s*=\s*(\{[\s\S]*?\});?\s*<\/script>/)[1]);
   for (const id of ids) assert.ok(menu[id], id + " is not in the cart's menu data");
@@ -298,7 +299,9 @@ test("home hero: the photograph is in the page and preloaded, the film is fetche
     const video = hero.match(/<video[^>]*>/)[0];
     assert.ok(/preload="none"/.test(video) && !/ src=/.test(video) && !/autoplay/.test(video) && /muted playsinline/.test(video) && !/ loop/.test(video), f + ": the film must not load with the page, and it plays once (no loop)");
     assert.ok(/data-hero-toggle[^>]*aria-label="[^"]+"/.test(hero), f + ": no pause control");
-    assert.ok(/class="hx-scroll" aria-hidden="true"/.test(hero));
+    // The redesigned hero (Nov 2026) ends on a rail of verified facts instead of the scroll cue: both platform scores and the room price.
+    const rail = hero.match(/<ul class="wrap hm-rail"[\s\S]*?<\/ul>/);
+    assert.ok(rail && /tripadvisor\.com/.test(rail[0]) && /booking\.com/.test(rail[0]) && /\$90/.test(rail[0]), f + ": the facts rail along the foot of the hero");
     assert.ok(/lh-intro/.test(h) && h.indexOf('class="ldr"') < h.indexOf('<section class="cine-hero'), f + ": the opening (shown once per visit) comes before the hero it reveals");
   }
   const js = readFileSync(join(root, "src/assets/js/main.js"), "utf8");
@@ -346,7 +349,7 @@ test("restaurant menu: each dish is a printed line (name, price, description, or
 test("the 'Share your experience' card opens a feedback dialog; the old inline 'Have you stayed with us?' toggle is gone", () => {
   for (const f of ["index.html", "pt/index.html"]) {
     const h = read(f);
-    assert.ok(/<button type="button" class="rv-score rv-own-card" data-open-feedback/.test(h), f + ": the card is a button");
+    assert.ok(/<button type="button" class="hm-score hm-feedback" data-open-feedback/.test(h), f + ": the card is a button");
     assert.ok(/<dialog class="fb-dialog" id="rv-form"/.test(h) && /data-fb-close/.test(h), f + ": the dialog");
     assert.ok(!/<details class="rv-form"/.test(h) && !/Have you stayed with us|Já ficou connosco/.test(h), f + ": the old toggle");
   }
@@ -538,7 +541,7 @@ test("Phase 4: the home page opens with the brand, held only until the hero phot
     const main = h.match(/<main[\s\S]*?<\/main>/)[0];
     const order = ["especial", "bem-vindo", "dia", "cozinha", "quartos", "experiencias", "arredores"].map((id) => main.indexOf(`id="${id}"`));
     assert.deepEqual([...order].sort((a, b) => a - b), order, f + ": the sections are out of order");
-    assert.ok(main.indexOf('id="quartos"') < main.indexOf('class="section ofs"') && main.indexOf('class="section ofs"') < main.indexOf('id="experiencias"'), f + ": What Lauhata offers must follow the rooms");
+    assert.ok(main.indexOf('id="quartos"') < main.indexOf('class="hm-offers"') && main.indexOf('class="hm-offers"') < main.indexOf('id="experiencias"'), f + ": What Lauhata offers must follow the rooms");
   }
   for (const f of ["restaurant/index.html", "stay/index.html", "gallery/index.html", "pt/contactos/index.html"]) assert.ok(/class="ldr"/.test(read(f)) && /sessionStorage\.getItem\("lh-intro"\)/.test(read(f)), f + ": the loading screen shows on whichever page the visit starts, once per visit");
 });
@@ -624,10 +627,10 @@ test("What makes Lauhata special comes straight after the hero, as a strip of si
   for (const f of ["index.html", "pt/index.html"]) {
     const main = read(f).match(/<main[\s\S]*?<\/main>/)[0];
     const sections = [...main.matchAll(/<section class="([^"]+)"/g)].map((m) => m[1]);
-    assert.ok(/cine-hero/.test(sections[0]) && /\bsp\b/.test(sections[1]), f + ": the six reasons are not the second section: " + sections.slice(0, 3).join(" / "));
+    assert.ok(/cine-hero/.test(sections[0]) && /\bhm-why\b/.test(sections[1]), f + ": the six reasons are not the second section: " + sections.slice(0, 3).join(" / "));
   }
   const css = read("assets/css/site.css").replace(/\s+/g, "");
-  assert.ok(/@media\(min-width:1200px\)\{\.sp-grid\{grid-template-columns:repeat\(6,minmax\(0,1fr\)\)\}/.test(css), "six across on a wide screen");
+  assert.ok(/@media\(min-width:1200px\)\{\.hm-facts\{grid-template-columns:repeat\(6,minmax\(0,1fr\)\)\}/.test(css), "six across on a wide screen");
   assert.ok(!/\.sp-card/.test(css), "the cards are back");
 });
 
@@ -635,7 +638,7 @@ test("Restaurant menu: on a laptop the categories (with their dish counts) sit i
   const h = read("restaurant/index.html");
   assert.ok(/<div class="wrap menu-layout">\s*<div class="menu-bar" data-menu-bar>/.test(h), "the categories and the dishes no longer share one layout");
   assert.ok(/<li class="ls-item"><span class="ls-marker" aria-hidden="true"><\/span><a href="#cat-breakfast" data-cat-link="breakfast"><span class="ls-index" aria-hidden="true">01<\/span><span class="ls-text">[^<]+<\/span><small>\d+<\/small>/.test(h), "the line sidebar (marker, index, name, dish count) is missing from the category links");
-  assert.ok(/1 - Math\.exp\(-dt \/ 0\.1\)/.test(readFileSync(join(root, "src/assets/js/order.js"), "utf8")), "the line sidebar's smoothing loop is gone");
+  assert.ok(/1 - Math\.exp\(-dt \/ \(LS\.smoothing \/ 1000\)\)/.test(readFileSync(join(root, "src/assets/js/order.js"), "utf8")), "the line sidebar's smoothing loop is gone");
   const css = read("assets/css/site.css").replace(/\s+/g, "");
   assert.ok(/@media\(min-width:1000px\)\{section\.menu\.menu-layout\{display:grid;grid-template-columns:minmax\(12rem,15rem\)minmax\(0,1fr\)/.test(css), "the left column layout from 1000px");
 });

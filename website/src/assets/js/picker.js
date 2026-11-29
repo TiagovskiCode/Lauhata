@@ -283,28 +283,49 @@
     });
   }
 
-  /* ---------- Time: a grid of chips grouped by part of the day ---------- */
+  /* ---------- Time: free choice of hour and minute (every 5 minutes) inside the kitchen hours ----------
+     The opening windows are read from the native <select> (its options are the hours the site allows, one every 30 minutes, with
+     a gap between breakfast and lunch). Any time inside a window can be picked; a time that is not one of the options is added to
+     the <select> as its own option, so every script that reads the field keeps working unchanged. */
   function openTime(trigger, native) {
-    const groups = [];
-    Array.from(native.options).forEach((o) => {
-      if (!o.value) return;
-      const g = o.dataset.group || "";
-      let grp = groups.find((x) => x.name === g);
-      if (!grp) groups.push((grp = { name: g, items: [] }));
-      grp.items.push(o);
+    const pad = (n) => String(n).padStart(2, "0");
+    const toMin = (v) => { const [h, m] = String(v).split(":").map(Number); return h * 60 + m; };
+    const hm = (x) => pad(Math.floor(x / 60)) + ":" + pad(x % 60);
+    const runs = [];
+    Array.from(native.options).map((o) => o.value).filter(Boolean).map(toMin).sort((a, b) => a - b).forEach((x) => {
+      const r = runs[runs.length - 1];
+      if (r && x - r[1] <= 30) r[1] = x; else runs.push([x, x]);
     });
+    if (!runs.length) return;
+    const ok = (x) => runs.some(([a, b]) => x >= a && x <= b);
+    const hours = [...new Set(runs.flatMap(([a, b]) => { const o = []; for (let h = Math.floor(a / 60); h <= Math.floor(b / 60); h++) o.push(h); return o; }))];
+    const cur0 = native.value ? toMin(native.value) : runs[runs.length - 1][0];
+    let h = Math.floor(cur0 / 60), mi = cur0 % 60 - (cur0 % 5);
+    const fit = () => { if (ok(h * 60 + mi)) return; const opts = Array.from({ length: 12 }, (_, i) => i * 5).filter((m) => ok(h * 60 + m)); mi = opts.length ? opts.reduce((p, m) => (Math.abs(m - mi) < Math.abs(p - mi) ? m : p)) : mi; };
+    const commit = () => {
+      const v = hm(h * 60 + mi);
+      if (!Array.from(native.options).some((o) => o.value === v)) { const o = new Option(v, v); o.dataset.label = v; native.add(o); }
+      write(native, v);
+    };
     show(trigger, P.timeDialog, () => {
-      pop.className = "pk-pop is-time";
-      pop.innerHTML = `${head(P.timeDialog)}<div class="pk-times">${groups
-        .map((g) => `<div class="pk-group">${g.name ? `<h4>${esc(g.name)}</h4>` : ""}<div class="pk-chips">${g.items
-          .map((o) => `<button type="button" class="pk-chip" data-v="${esc(o.value)}"${o.value === native.value ? ' aria-pressed="true"' : ""}>${esc(o.dataset.label || o.text)}</button>`)
-          .join("")}</div></div>`)
-        .join("")}</div>`;
+      pop.className = "pk-pop is-time is-free";
+      const paint = (focus) => {
+        pop.innerHTML = `${head(P.timeDialog)}
+        <div class="pk-clock" aria-live="polite"><b>${pad(h)}</b><span>:</span><b>${pad(mi)}</b></div>
+        <p class="pk-sub">${esc(P.hour || "Hour")}</p>
+        <div class="pk-chips is-hours">${hours.map((x) => `<button type="button" class="pk-chip" data-h="${x}"${x === h ? " aria-pressed=\"true\"" : ""}>${pad(x)}</button>`).join("")}</div>
+        <p class="pk-sub">${esc(P.minute || "Minutes")}</p>
+        <div class="pk-chips is-mins">${Array.from({ length: 12 }, (_, i) => i * 5).map((x) => `<button type="button" class="pk-chip" data-m="${x}"${x === mi ? " aria-pressed=\"true\"" : ""}${ok(h * 60 + x) ? "" : " disabled"}>${pad(x)}</button>`).join("")}</div>
+        <div class="pk-foot"><span class="pk-hint">${esc(tpl(P.openHours || "{a}–{b}", { a: hm(runs[0][0]), b: hm(runs[runs.length - 1][1]) }))}</span><button type="button" class="pk-link" data-act="ok">${esc(P.done)}</button></div>`;
+        pop.querySelector(focus || ".pk-chip[aria-pressed=\"true\"]")?.focus();
+      };
+      paint();
       pop.onclick = (e) => {
         const c = e.target.closest(".pk-chip");
-        if (c) { write(native, c.dataset.v); close(true); }
+        if (c && c.dataset.h) { h = +c.dataset.h; fit(); commit(); paint(`[data-h="${h}"]`); return; }
+        if (c && c.dataset.m) { mi = +c.dataset.m; commit(); paint(`[data-m="${mi}"]`); return; }
+        if (e.target.closest("[data-act=\"ok\"]")) { commit(); close(true); }
       };
-      (pop.querySelector('.pk-chip[aria-pressed="true"]') || pop.querySelector(".pk-chip"))?.focus();
     });
   }
 

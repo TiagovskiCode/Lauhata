@@ -457,7 +457,7 @@ ${o.menu ? menuJson(o.menu) : ""}
 ${site.gaId ? `<script>window.LAUHATA_GA=${JSON.stringify(site.gaId)};</script>
 <script src="/assets/js/analytics.js" defer></script>` : ""}
 </head>
-<body id="top" class="${o.hero ? "has-hero" : ""}">
+<body id="top" class="${[o.hero ? "has-hero" : "", o.page ? `page-${o.page}` : ""].filter(Boolean).join(" ")}">
 ${o.noLoader ? "" : loaderHtml(t)}
 ${SPRITE}
 <a class="skip-link" href="#main">${esc(t.nav.skip)}</a>

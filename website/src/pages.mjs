@@ -116,32 +116,12 @@ function roomCarousel(t, r, { sizes = "(min-width: 900px) 56vw, 92vw", cls = "" 
   </div>`;
 }
 
-// The two rooms on the home page: the same card, the same lines. Every fact comes from rooms.mjs (per room) or from the confirmed shared
-// amenities of the rooms (`lodgingAmenities`, group "rooms"); the request line says how a stay is asked for and paid.
-function roomPair(t) {
-  const L = t.lang;
-  const shared = lodgingAmenities.filter((a) => a.group === "rooms");
-  return `<div class="rc-grid">${rooms.map((r) => {
-    const facts = [["users", r.capacity[L]], ["bed", r.beds[L]], ...(r.amenities || []).map((a) => [a.icon || AMEN_ICON[a.en] || "check", a[L]]), ...shared.map((a) => [a.icon, a[L]])];
-    return `<article class="rc" aria-labelledby="rc-${r.id}">
-      <a class="rc-media" href="${href("room:" + r.id, L)}" tabindex="-1" aria-hidden="true">${figure(t, roomPhotos(r)[0], { sizes: "(min-width: 720px) 46vw, 92vw" })}</a>
-      <div class="rc-head">
-        <h3 class="rc-name" id="rc-${r.id}">${esc(r.name[L])}</h3>
-        <p class="rc-price"><strong>${esc(r.price || t.common.priceTbc)}</strong>${r.price ? `<span>${esc(t.home.rooms.night)}</span>` : ""}</p>
-      </div>
-      <p class="rc-desc">${esc(r.card[L])}</p>
-      <ul class="rc-facts">${facts.map(([ic, label]) => `<li>${icon(ic)}<span>${esc(label)}</span></li>`).join("")}${r.capacityPending ? `<li class="rc-pending"><span>${esc(t.stay.capacityPending)}</span></li>` : ""}</ul>
-      <div class="rc-actions"><a class="btn btn-terra" href="${href("contact", L)}" data-book-open="room" data-room-link="${r.id}" aria-label="${esc(t.home.hero.ctaRoom)}: ${esc(r.name[L])}">${esc(t.home.hero.ctaRoom)}</a><a class="btn btn-outline" href="${href("room:" + r.id, L)}" aria-label="${esc(t.stay.viewRoom)}: ${esc(r.name[L])}">${esc(t.stay.viewRoom)}</a></div>
-    </article>`;
-  }).join("")}</div>
-  <div class="rc-foot"><p>${esc(t.stay.requestNote)} ${esc(t.stay.insideNote)}</p><a class="btn btn-outline" href="${href("stay", L, "#comparar")}">${esc(t.land.resort.roomsAll)}</a></div>`;
-}
-
 const mapsLink = () => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.geo ? `${site.geo.lat},${site.geo.lng}` : site.mapQuery)}`;
 
 // ---------- Booking card (hero): request straight to WhatsApp ----------
 // `prefix` keeps ids unique when two cards share a page; `hero` is the home hero panel: it starts collapsed (just the two mode buttons) and opens when the visitor picks one.
-export function bookingCard(t, { prefix = "bc", hero = false } = {}) {
+export function bookingCard(t, { prefix = "bc", hero = false, bar = false } = {}) {
+  const lean = hero || bar; // the hero panel and the stay page bar ask only for what the team needs first
   const q = t.home.quick;
   const timeOpts = timeOptions(t, { selected: "19:30" });
   const fld = (label, control) => `<label class="bc-field"><span>${esc(label)}</span>${control}</label>`;
@@ -150,7 +130,7 @@ export function bookingCard(t, { prefix = "bc", hero = false } = {}) {
   const f = t.form;
   const tabT = `<button type="button" role="tab" aria-selected="false" aria-controls="${prefix}-table" data-bc-tab="table">${icon("cutlery")}${esc(hero ? q.heroTabTable : q.tabTable)}</button>`;
   const tabR = `<button type="button" role="tab" aria-selected="false" aria-controls="${prefix}-room" data-bc-tab="room">${icon("bed")}${esc(hero ? q.heroTabRoom : q.tabRoom)}</button>`;
-  return `<form class="booking-card${hero ? " is-hero" : ""}" data-quick-wa novalidate aria-label="${esc(q.label)}">
+  return `<form class="booking-card${hero ? " is-hero" : ""}${bar ? " is-bar" : ""}" data-quick-wa novalidate${bar ? " data-default=\"room\"" : ""} aria-label="${esc(q.label)}">
     <div class="bc-tabs" role="tablist">
       ${hero ? tabR + tabT : tabT + tabR}
     </div>
@@ -159,8 +139,8 @@ export function bookingCard(t, { prefix = "bc", hero = false } = {}) {
       ${fld(q.date, `<input type="date" name="date" data-pick="date">`)}
       ${fld(q.time, `<select name="time" data-pick="time">${timeOpts}</select>`)}
       ${fld(q.people, qty("people", 20))}
-      ${hero ? "" : fld(`${f.name} (${f.optional})`, `<input type="text" name="tName" autocomplete="name" maxlength="80">`)}
-      ${hero ? "" : `<label class="bc-field bc-wide"><span>${esc(f.notes)} (${esc(f.optional)})</span><input type="text" name="tNotes" maxlength="200" placeholder="${esc(f.notesPlaceholder)}"></label>`}
+      ${lean ? "" : fld(`${f.name} (${f.optional})`, `<input type="text" name="tName" autocomplete="name" maxlength="80">`)}
+      ${lean ? "" : `<label class="bc-field bc-wide"><span>${esc(f.notes)} (${esc(f.optional)})</span><input type="text" name="tNotes" maxlength="200" placeholder="${esc(f.notesPlaceholder)}"></label>`}
       <button class="btn btn-terra btn-lg bc-submit" type="submit">${icon("whatsapp")}${esc(hero ? q.heroSubmitTable : q.submitTable)}</button>
     </div>
     <div class="bc-row" id="${prefix}-room" role="tabpanel" data-bc-panel="room" hidden>
@@ -169,9 +149,9 @@ export function bookingCard(t, { prefix = "bc", hero = false } = {}) {
       ${fld(f.adults, qty("adults", 20, { one: f.adultOne, many: f.adultMany }))}
       ${fld(f.children, qty("children", 10, { min: 0, value: 0, one: f.childOne, many: f.childMany }))}
       ${fld(q.room, `<select name="room" data-pick="select"><option value="">${esc(q.roomAny)}</option>${rooms.map((r) => `<option value="${r.id}">${esc(r.name[t.lang])}</option>`).join("")}</select>`)}
-      ${hero ? "" : fld(`${f.name} (${f.optional})`, `<input type="text" name="rName" autocomplete="name" maxlength="80">`)}
-      ${hero ? "" : `<label class="bc-field bc-wide"><span>${esc(f.notes)} (${esc(f.optional)})</span><input type="text" name="rNotes" maxlength="200" placeholder="${esc(f.notesPlaceholder)}"></label>`}
-      <button class="btn btn-terra btn-lg bc-submit" type="submit">${icon("whatsapp")}${esc(hero ? q.heroSubmitRoom : q.submitRoom)}</button>
+      ${lean ? "" : fld(`${f.name} (${f.optional})`, `<input type="text" name="rName" autocomplete="name" maxlength="80">`)}
+      ${lean ? "" : `<label class="bc-field bc-wide"><span>${esc(f.notes)} (${esc(f.optional)})</span><input type="text" name="rNotes" maxlength="200" placeholder="${esc(f.notesPlaceholder)}"></label>`}
+      <button class="btn btn-terra btn-lg bc-submit" type="submit">${icon("whatsapp")}${esc(bar ? t.home.hero.ctaRoom : hero ? q.heroSubmitRoom : q.submitRoom)}</button>
     </div>
     <p class="bc-error" role="alert" hidden data-bc-error></p>
     <p class="bc-note">${site.responseTime ? esc(site.responseTime[t.lang]) : esc(t.contact.responsePending)} ${site.payInPerson ? esc(t.form.payNote) : ""}</p>
@@ -500,89 +480,6 @@ function finalSection(t, key = "aerialCoast", { panel = false } = {}) {
 // The last section of the home page, by the owner's choice. Two sources, kept apart: the Tripadvisor listing (a link, with
 // rating and count only when filled in site.reviews) and feedback left on this site and approved by Lauhata
 // (src/data/reviews.mjs). The feedback form sends the text to Lauhata on WhatsApp; nothing is published automatically.
-function reviewsSection(t) {
-  const R = t.reviews;
-  const FB = t.land.feedback;
-  const L = t.lang;
-  const approved = siteReviews.filter((r) => r && r.name && r.text);
-  const stars = (n) => `<span class="rv-stars" role="img" aria-label="${esc(fmt(FB.stars, { n }))}">${"★".repeat(n)}${"☆".repeat(5 - n)}</span>`;
-  const list = approved.length
-    ? `<div class="rv-site"><h3 class="h-small">${esc(FB.siteLabel)}</h3><ul class="rv-list">${approved
-        .map((r) => `<li><figure><blockquote lang="${esc(r.lang || L)}"><p>${esc(r.text)}</p></blockquote><figcaption>${stars(Math.max(1, Math.min(5, Number(r.rating) || 5)))}<span>${esc(r.name)}${r.experience ? ` · ${esc(r.experience[L] || "")}` : ""}${r.date ? ` · ${esc(r.date)}` : ""}</span></figcaption></figure></li>`)
-        .join("")}</ul></div>`
-    : "";
-  const exp = FB.experiences.map((x) => `<option>${esc(x)}</option>`).join("");
-  const rating = [5, 4, 3, 2, 1].map((n) => `<label class="rv-star"><input type="radio" name="rating" value="${n}"><span>${esc(fmt(FB.stars, { n }))}</span></label>`).join("");
-  // External reputation (phase 8): the verified scores of both platforms, set large, then our own summaries of a few
-  // public reviews (never the reviews' own words), each with its author, date and a link to the platform.
-  const P = site.reviews || {};
-  const num = (n) => String(n).replace(".", L === "pt" ? "," : ".");
-  const longDate = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString(L === "pt" ? "pt-PT" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  const platforms = ["tripadvisor", "booking"].filter((k) => P[k] && P[k].url && P[k].rating && P[k].count);
-  // Rating indicators, drawn from the verified numbers only: Tripadvisor's five bubbles (each filled by the share of the
-  // score it covers) and Booking.com's bar out of 10. Decorative: the number beside them is the accessible text.
-  const bubbles = (rating, scale = 5) => `<span class="rv-bubbles" aria-hidden="true">${Array.from({ length: scale }, (_, i) => `<i style="--f:${Math.round(Math.max(0, Math.min(1, rating - i)) * 100)}%"></i>`).join("")}</span>`;
-  const meter = (k) => k === "booking"
-    ? `<span class="rv-bar" aria-hidden="true"><i style="--p:${Math.round((P[k].rating / P[k].scale) * 100)}%"></i></span>`
-    : bubbles(P[k].rating, P[k].scale);
-  const scoreCards = platforms.map((k) => `<a class="rv-score rv-${k}" href="${esc(P[k].url)}" target="_blank" rel="noopener">
-        <span class="rv-plat">${esc(R.platforms[k])}</span>
-        <span class="rv-num">${esc(num(P[k].rating))}<small>${esc(fmt(R.outOf, { scale: P[k].scale }))}</small></span>
-        ${meter(k)}
-        <span class="rv-word">${esc(R.scoreWord[k])} · ${esc(fmt(R.countLong, { count: P[k].count }))}</span>
-        <span class="rv-go">${esc(R.readAll)}${icon("arrow-up-right")}</span>
-      </a>`).join("");
-  const ownCard = `<button type="button" class="rv-score rv-own-card" data-open-feedback aria-haspopup="dialog" aria-controls="rv-form">
-        <span class="rv-plat">${esc(t.land.resort.rvOwnTitle)}</span>
-        <span class="rv-num rv-own-line">${esc(t.land.resort.rvOwnBody)}</span>
-        <span class="rv-go">${esc(t.land.resort.rvOwnCta)}${icon("arrow")}</span>
-      </button>`;
-  const scores = scoreCards + ownCard;
-  const checkedDates = [...new Set(platforms.map((k) => P[k].checked).filter(Boolean))];
-  const ext = externalReviews.filter((r) => P[r.platform] && P[r.platform].url);
-  // Refinement phase: the summaries as cards. The featured one runs across the full width, the others in a row beneath.
-  // Each card shows the score that guest gave only when the platform publishes it (Tripadvisor); never an invented one.
-  const RS = t.land.resort;
-  const ordered = [ext.find((r) => r.featured) || ext[0], ...ext.filter((r) => !r.featured)].filter(Boolean);
-  const card = (r, i) => `<li class="rv-card${i ? "" : " is-featured"}">
-        <div class="rv-card-top">${r.rating ? `<span class="rv-given" role="img" aria-label="${esc(fmt(R.givenScore, { n: r.rating }))}">${bubbles(r.rating)}</span>` : ""}<span class="rv-card-plat">${esc(R.platforms[r.platform])}</span></div>
-        <p class="rv-card-text" lang="${L}">${esc(r.summary[L])}</p>
-        <div class="rv-card-by">
-          <p><span class="rv-author">${esc(fmt(R.summaryOf, { author: r.author }))}</span>${r.date || r.origin ? `<span class="rv-meta">${[r.date && r.date[L], r.origin && r.origin[L]].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</p>
-          <a href="${esc(P[r.platform].url)}" target="_blank" rel="noopener">${esc(R.readFull)}${icon("arrow-up-right")}</a>
-        </div>
-      </li>`;
-  return `<section class="section reviews-ed" id="opinioes" aria-labelledby="rv-title">
-  <div class="wrap">
-    <header class="rv-head">
-      <h2 id="rv-title" class="display">${esc(R.title)}</h2>
-      ${scores ? `<div class="rv-scores-wrap"><div class="rv-scores">${scores}</div>${checkedDates.length ? `<p class="rv-checked">${esc(fmt(R.checked, { date: checkedDates.map(longDate).join(", ") }))}</p>` : ""}</div>` : `<div class="rv-badge">${tripadvisorBadge(t, "is-large")}</div>`}
-    </header>
-  </div>
-  ${list ? `<div class="wrap"><div class="rv-own">${list}</div></div>` : ""}
-</section>
-<dialog class="fb-dialog" id="rv-form" aria-labelledby="fb-title" data-fb-dialog>
-  <header class="fb-head"><h2 id="fb-title">${esc(t.land.resort.rvOwnTitle)}</h2><button class="icon-btn" type="button" aria-label="${esc(t.common.close)}" data-fb-close>${icon("close")}</button></header>
-  <p class="fb-lead">${esc(FB.lead)}</p>
-  <form class="booking-form" data-booking="review" novalidate data-wa="${esc(FB.wa)}" data-err-name="${esc(FB.errors.name)}" data-err-rating="${esc(FB.errors.rating)}" data-err-text="${esc(FB.errors.text)}" data-err-consent="${esc(FB.errors.consent)}">
-          <div class="form-grid">
-            ${field({ id: "fb-name", name: "name", label: FB.name,  })}
-            ${field({ id: "fb-exp", name: "experience", label: FB.experience, control: `<select data-pick="select" data-icon="star">${exp}</select>` })}
-            <fieldset class="field is-full rv-rating"><legend>${esc(FB.rating)}</legend><div class="rv-stars-in">${rating}</div><p class="error" id="fb-rating-err" aria-live="polite"></p></fieldset>
-            ${field({ id: "fb-text", name: "text", type: "textarea", label: FB.text, attrs: 'required minlength="20" maxlength="700"', full: true })}
-            <div class="field is-full rv-consent"><label><input type="checkbox" name="consent"> <span>${esc(FB.consent)}</span></label><p class="error" aria-live="polite"></p></div>
-            <div class="rv-hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-          </div>
-          <div class="form-errors" role="alert" hidden data-form-errors>${esc(t.form.errorsTitle)}</div>
-          <div class="form-actions"><button class="btn btn-dark btn-lg" type="submit">${icon("whatsapp")}<span data-submit-label>${esc(FB.submit)}</span></button></div>
-          <p class="form-note">${esc(FB.note)}</p>
-        </form>
-</dialog>`;
-}
-
-
-
-
 export function about(t) {
   const L = t.lang;
   const A = t.land.aboutPage;
@@ -653,13 +550,14 @@ export function events(t) {
   const E = t.land.eventsPage;
   const bc = breadcrumbs(t, [{ name: t.nav.events, path: href("events", L) }]);
   const occ = E.kinds.slice(0, -1).map((k, i) => [k, E.kindLines[i]]);
+  const EL = t.land.resort.hm.evLabels;
   const body = `
 ${pageHero(t, { title: E.title, lead: E.lead, image: "sunsetPalms", pos: "50% 40%", ctas: `<div class="btn-row"><a class="btn btn-terra btn-lg" href="#pedido">${esc(E.cta)}</a><a class="btn btn-ghost-light btn-lg" href="#como">${esc(E.howLink)}</a></div>` })}
 
 <section class="section xp" id="como" aria-labelledby="ev-how-title">
   <div class="wrap">
     <div class="xp-head">
-      <h2 id="ev-how-title" class="display">${esc(E.howTitle)}</h2>
+      <div>${hmLabel(EL[0])}<h2 id="ev-how-title" class="hm-h2" data-fade>${esc(E.howTitle)}</h2></div>
       <p>${esc(E.howLead)}</p>
     </div>
     <ol class="xp-steps">${E.steps.map(([h, p], i) => `<li class="xp-step${i === 2 ? " is-confirm" : ""}${i === 3 ? " is-day" : ""}"><span class="xp-node" aria-hidden="true"></span><span class="xp-num" aria-hidden="true">${i + 1}</span><h3>${esc(h)}</h3><p>${esc(p)}</p></li>`).join("")}</ol>
@@ -678,7 +576,7 @@ ${pageHero(t, { title: E.title, lead: E.lead, image: "sunsetPalms", pos: "50% 40
       <figcaption>${esc(E.photoCap)}</figcaption>
     </figure>
     <div class="xo-copy">
-      <h2 id="ev-types-title" class="display">${esc(E.typesTitle)}</h2>
+      ${hmLabel(EL[1])}<h2 id="ev-types-title" class="hm-h2" data-fade>${esc(E.typesTitle)}</h2>
       <p class="xo-lead">${esc(E.typesLead)}</p>
       <ul class="xo-list">${occ.map(([k, line]) => `<li><a href="#pedido" data-event-kind="${esc(k)}"><span class="xo-name">${esc(k)}</span><span class="xo-line">${esc(line)}</span><span class="xo-go">${esc(E.suggest)}${icon("arrow")}</span></a></li>`).join("")}</ul>
       <p class="xo-other">${esc(E.other)}</p>
@@ -686,17 +584,23 @@ ${pageHero(t, { title: E.title, lead: E.lead, image: "sunsetPalms", pos: "50% 40
   </div>
 </section>
 
-<section class="section booking ev-form" id="pedido" aria-labelledby="ev-form-title">
+<section class="section booking ev-form ev-invite" id="pedido" aria-labelledby="ev-form-title">
+  <figure class="ev-bg" aria-hidden="true">${figure(t, "sunsetSea", { sizes: "100vw", decorative: true, cls: "drift" })}</figure>
+  <div class="ev-shade" aria-hidden="true"></div>
   <div class="wrap booking-grid">
     <div class="ev-side">
-      <h2 id="ev-form-title" class="display">${esc(E.formTitle)}</h2>
+      ${hmLabel(EL[2], "is-light")}<h2 id="ev-form-title" class="hm-h2 is-light" data-fade>${esc(E.formTitle)}</h2>
       <p class="body-text">${esc(E.formLead)}</p>
       <h3 class="ev-next-title">${esc(E.nextTitle)}</h3>
       <ol class="ev-next">${E.next.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
       <p class="ev-expect">${esc(E.expect)}</p>
     </div>
-    <div class="form-card">
-      ${eventForm(t)}
+    <div class="form-card hm-inv">
+      <div class="hm-inv-in">
+        <svg class="hm-inv-mark" viewBox="0 0 64 28" aria-hidden="true"><path d="M8 22h48" /><path d="M18 22a14 14 0 0 1 28 0" /><path d="M32 3v4M15 9l2.8 2.8M49 9l-2.8 2.8" /></svg>
+        <p class="hm-inv-k">${esc(t.land.resort.hm.invLabel)}</p>
+        ${eventForm(t)}
+      </div>
     </div>
   </div>
 </section>`;
@@ -872,26 +776,149 @@ ${pageHero(t, { title: D.title, lead: D.lead, image: "coastMountains", pos: "50%
 
 // What makes Lauhata special: six facts that are confirmed or can be seen in the photographs (PRODUCT.md), three by two.
 const SPECIAL_ICONS = ["palm", "cutlery", "sunset", "leaf", "users", "heart"];
-// What makes Lauhata special: six facts, each in its own card (three by two on a laptop), one icon each from the site's set.
-function specialSection(t) {
-  const R = t.land.resort;
-  return `<section class="section sp" id="especial" aria-labelledby="sp-title">
-  <div class="wrap">
-    <h2 id="sp-title" class="sr-only">${esc(R.spTitle)}</h2>
-    <ul class="sp-grid" data-stagger>${R.spItems.map(([h, p], i) => `<li class="sp-item" style="--i:${i}"><span class="sp-ic">${icon(SPECIAL_ICONS[i])}</span><h3>${esc(h)}</h3><p>${esc(p)}</p></li>`).join("")}</ul>
-  </div>
-</section>`;
-}
-
 // Five of the questions of the contact page, with the same answers (same data), and the way to all of them.
 const FAQ_HOME = [[0, 0], [1, 2], [0, 1], [2, 0], [2, 1]]; // [category, question]
-function faqTeaser(t) {
-  const list = FAQ_HOME.map(([c, i]) => t.faq.cats[c].items[i]);
-  return `<section class="section fq" id="perguntas" aria-labelledby="fq-title">
-  <div class="wrap fq-wrap">
-    <h2 id="fq-title" class="display">${esc(t.faq.title)}</h2>
-    <div class="faq">${list.map((it) => `<details name="faq-home"><summary><span>${esc(it.q)}</span>${icon("plus")}</summary><div class="faq-a"><p>${esc(faqFill(t, it.a))}</p></div></details>`).join("")}</div>
-    <a class="btn btn-outline" href="${href("contact", t.lang, "#faq")}">${esc(t.land.resort.faqAll)}</a>
+
+// ================= HOME — "Coastal Editorial" (Nov 2026) =================
+// One curated introduction to the whole place, in this order: the arrival (film + verified facts), what Lauhata is (three doors),
+// why come (six confirmed facts), a day at the table, the kitchen, the rooms, gatherings, the coast around, what guests say,
+// the questions people ask, and the invitation. Light and dark grounds alternate. Every fact comes from site.mjs, rooms.mjs,
+// menu.mjs or the reviews data; nothing here is invented. Classes are prefixed `hm-` so the older home styles cannot leak in.
+const hmLabel = (text, cls = "") => `<p class="hm-label ${cls}">${esc(text)}</p>`;
+const hmTitle = (id, text, { cls = "", light = false } = {}) => `<h2 id="${id}" class="hm-h2${light ? " is-light" : ""} ${cls}" data-fade>${esc(text)}</h2>`;
+
+// The facts rail along the foot of the hero: the verified platform scores, the room price, the kitchen hours and how a request works.
+function heroRail(t, K) {
+  const L = t.lang;
+  const H = t.land.resort.hm;
+  const R = t.reviews;
+  const P = site.reviews || {};
+  const num = (n) => String(n).replace(".", L === "pt" ? "," : ".");
+  const prices = [...new Set(rooms.map((r) => r.price).filter(Boolean))];
+  const items = [];
+  ["tripadvisor", "booking"].filter((k) => P[k] && P[k].url && P[k].rating && P[k].count).forEach((k) => items.push(
+    `<li><a class="hm-rail-i" href="${esc(P[k].url)}" target="_blank" rel="noopener" aria-label="${esc(R.platforms[k])}: ${esc(num(P[k].rating))}/${esc(String(P[k].scale))}, ${esc(fmt(R.countLong, { count: P[k].count }))}"><span class="hm-rail-v"><b>${esc(num(P[k].rating))}</b><small>/${esc(String(P[k].scale))}</small></span><span class="hm-rail-k">${esc(R.platforms[k])}${icon("arrow-up-right")}</span></a></li>`));
+  if (prices.length === 1) items.push(`<li><a class="hm-rail-i" href="#quartos"><span class="hm-rail-v"><b>${esc(prices[0])}</b></span><span class="hm-rail-k">${esc(fmt(H.railRoomsVal, { price: "" }).trim())}</span></a></li>`);
+  if (K.open) items.push(`<li><a class="hm-rail-i" href="#cozinha"><span class="hm-rail-k">${esc(H.railKitchen)}</span><span class="hm-rail-v"><b>${esc(K.open)}–${esc(K.close)}</b></span></a></li>`);
+  items.push(`<li class="hm-rail-ask"><span class="hm-rail-i"><span class="hm-rail-k">${esc(H.railAsk)}</span><span class="hm-rail-v">${esc(H.railAskVal)}</span></span></li>`);
+  return `<div class="hm-rail-wrap" data-fade style="--d:760ms"><ul class="wrap hm-rail" aria-label="${esc(H.railLabel)}">${items.join("")}</ul></div>`;
+}
+
+// What guests say: the two verified scores, set large, our own summaries of public reviews (never their words), the approved
+// feedback left on this site (none yet), and the way to leave some. The feedback dialog is the same one the site always had.
+function homeReviews(t) {
+  const L = t.lang;
+  const R = t.reviews;
+  const FB = t.land.feedback;
+  const RS = t.land.resort;
+  const H = RS.hm;
+  const P = site.reviews || {};
+  const num = (n) => String(n).replace(".", L === "pt" ? "," : ".");
+  const longDate = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString(L === "pt" ? "pt-PT" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const platforms = ["tripadvisor", "booking"].filter((k) => P[k] && P[k].url && P[k].rating && P[k].count);
+  const bubbles = (rating, scale = 5) => `<span class="rv-bubbles" aria-hidden="true">${Array.from({ length: scale }, (_, i) => `<i style="--f:${Math.round(Math.max(0, Math.min(1, rating - i)) * 100)}%"></i>`).join("")}</span>`;
+  const meter = (k) => k === "booking" ? `<span class="rv-bar" aria-hidden="true"><i style="--p:${Math.round((P[k].rating / P[k].scale) * 100)}%"></i></span>` : bubbles(P[k].rating, P[k].scale);
+  const scores = platforms.map((k) => `<a class="hm-score" href="${esc(P[k].url)}" target="_blank" rel="noopener">
+      <span class="hm-score-plat">${esc(R.platforms[k])}</span>
+      <span class="hm-score-num">${esc(num(P[k].rating))}<small>${esc(fmt(R.outOf, { scale: P[k].scale }))}</small></span>
+      ${meter(k)}
+      <span class="hm-score-word">${esc(R.scoreWord[k])} · ${esc(fmt(R.countLong, { count: P[k].count }))}</span>
+      <span class="hm-score-go">${esc(R.readAll)}${icon("arrow-up-right")}</span>
+    </a>`).join("");
+  const checked = [...new Set(platforms.map((k) => P[k].checked).filter(Boolean))];
+  const approved = siteReviews.filter((r) => r && r.name && r.text);
+  const stars = (n) => `<span class="rv-stars" role="img" aria-label="${esc(fmt(FB.stars, { n }))}">${Array.from({ length: 5 }, (_, i) => `<span class="rv-star-i${i < n ? " is-on" : ""}" aria-hidden="true">${icon("star")}</span>`).join("")}</span>`;
+  const own = approved.length ? `<div class="rv-site"><h3 class="h-small">${esc(FB.siteLabel)}</h3><ul class="rv-list">${approved
+    .map((r) => `<li><figure><blockquote lang="${esc(r.lang || L)}"><p>${esc(r.text)}</p></blockquote><figcaption>${stars(Math.max(1, Math.min(5, Number(r.rating) || 5)))}<span>${esc(r.name)}${r.experience ? ` · ${esc(r.experience[L] || "")}` : ""}${r.date ? ` · ${esc(r.date)}` : ""}</span></figcaption></figure></li>`)
+    .join("")}</ul></div>` : "";
+  const exp = FB.experiences.map((x) => `<option>${esc(x)}</option>`).join("");
+  const rating = [5, 4, 3, 2, 1].map((n) => `<label class="rv-star"><input type="radio" name="rating" value="${n}"><span>${esc(fmt(FB.stars, { n }))}</span></label>`).join("");
+  return `<section class="hm-sec hm-reviews" id="opinioes" aria-labelledby="rv-title">
+  <div class="wrap">
+    <header class="hm-split-head">
+      <div>${hmLabel(H.labels.reviews)}${hmTitle("rv-title", R.title)}</div>
+      ${checked.length ? `<p class="hm-rv-checked">${esc(fmt(R.checked, { date: checked.map(longDate).join(", ") }))}</p>` : ""}
+    </header>
+    <div class="hm-scores" data-stagger>
+      ${scores || `<div class="rv-badge">${tripadvisorBadge(t, "is-large")}</div>`}
+      <button type="button" class="hm-score hm-feedback" data-open-feedback aria-haspopup="dialog" aria-controls="rv-form"><span class="hm-score-plat">${esc(RS.rvOwnTitle)}</span><span class="hm-feedback-t">${esc(RS.rvOwnBody)}</span><span class="hm-feedback-go">${esc(RS.rvOwnCta)}${icon("arrow")}</span></button>
+    </div>
+    ${own}
+  </div>
+</section>
+<dialog class="fb-dialog" id="rv-form" aria-labelledby="fb-title" data-fb-dialog>
+  <header class="fb-head"><h2 id="fb-title">${esc(RS.rvOwnTitle)}</h2><button class="icon-btn" type="button" aria-label="${esc(t.common.close)}" data-fb-close>${icon("close")}</button></header>
+  <p class="fb-lead">${esc(FB.lead)}</p>
+  <form class="booking-form" data-booking="review" novalidate data-wa="${esc(FB.wa)}" data-err-name="${esc(FB.errors.name)}" data-err-rating="${esc(FB.errors.rating)}" data-err-text="${esc(FB.errors.text)}" data-err-consent="${esc(FB.errors.consent)}">
+          <div class="form-grid">
+            ${field({ id: "fb-name", name: "name", label: FB.name })}
+            ${field({ id: "fb-exp", name: "experience", label: FB.experience, control: `<select data-pick="select" data-icon="star">${exp}</select>` })}
+            <fieldset class="field is-full rv-rating"><legend>${esc(FB.rating)}</legend><div class="rv-stars-in">${rating}</div><p class="error" id="fb-rating-err" aria-live="polite"></p></fieldset>
+            ${field({ id: "fb-text", name: "text", type: "textarea", label: FB.text, attrs: 'required minlength="20" maxlength="700"', full: true })}
+            <div class="field is-full rv-consent"><label><input type="checkbox" name="consent"> <span>${esc(FB.consent)}</span></label><p class="error" aria-live="polite"></p></div>
+            <div class="rv-hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+          </div>
+          <div class="form-errors" role="alert" hidden data-form-errors>${esc(t.form.errorsTitle)}</div>
+          <div class="form-actions"><button class="btn btn-dark btn-lg" type="submit">${icon("whatsapp")}<span data-submit-label>${esc(FB.submit)}</span></button></div>
+          <p class="form-note">${esc(FB.note)}</p>
+        </form>
+</dialog>`;
+}
+
+// The two rooms as one coherent pair of cards: photograph, name and price on one line, the confirmed facts, the two actions.
+function homeRooms(t) {
+  const L = t.lang;
+  const H = t.land.resort.hm;
+  const shared = lodgingAmenities.filter((a) => a.group === "rooms");
+  return `<div class="hm-room-grid">${rooms.map((r, n) => {
+    const facts = [["users", r.capacity[L]], ["bed", r.beds[L]], ...(r.amenities || []).map((a) => [a.icon || AMEN_ICON[a.en] || "check", a[L]]), ...shared.map((a) => [a.icon, a[L]])];
+    return `<article class="hm-room" aria-labelledby="rc-${r.id}" data-fade style="--d:${n * 120}ms">
+      <a class="hm-room-media" href="${href("room:" + r.id, L)}" tabindex="-1" aria-hidden="true">${figure(t, roomPhotos(r)[0], { sizes: "(min-width: 900px) 44vw, 92vw" })}</a>
+      <div class="hm-room-body">
+        <div class="hm-room-head">
+          <h3 class="hm-room-name" id="rc-${r.id}"><a href="${href("room:" + r.id, L)}">${esc(r.name[L])}</a></h3>
+          <p class="hm-room-price"><strong>${esc(r.price || t.common.priceTbc)}</strong>${r.price ? `<span>${esc(H.perNight)}</span>` : ""}</p>
+        </div>
+        <p class="hm-room-desc">${esc(r.card[L])}</p>
+        <ul class="hm-room-facts">${facts.map(([ic, label]) => `<li>${icon(ic)}<span>${esc(label)}</span></li>`).join("")}</ul>
+        ${r.capacityPending ? `<p class="hm-room-pending">${esc(t.stay.capacityPending)}</p>` : ""}
+        <div class="hm-room-actions"><a class="btn btn-terra" href="${href("contact", L)}" data-book-open="room" data-room-link="${r.id}" aria-label="${esc(t.home.hero.ctaRoom)}: ${esc(r.name[L])}">${esc(H.roomCta)}</a><a class="text-link" href="${href("room:" + r.id, L)}" aria-label="${esc(t.stay.viewRoom)}: ${esc(r.name[L])}">${esc(t.stay.viewRoom)}${icon("arrow")}</a></div>
+      </div>
+    </article>`;
+  }).join("")}</div>`;
+}
+
+// The gatherings invitation on the home page: the events page's short enquiry, reduced to what the team needs first
+// (occasion, date, time, guests). Same data-booking="event" data-short flow, so it opens the same WhatsApp message.
+function homeEventForm(t) {
+  const E = t.land.eventsPage;
+  const S = E.short;
+  const kinds = E.kinds.map((o) => `<option>${esc(o)}</option>`).join("");
+  return `<form class="booking-form hm-inv-form" data-booking="event" data-short data-wa="${esc(S.wa)}" data-alt-label="${esc(S.altLabel)}" data-notes-label="${esc(S.notes)}" novalidate>
+    <div class="form-grid">
+      ${field({ id: "hev-kind", name: "kind", label: S.occasion, control: `<select data-pick="select" data-icon="star">${kinds}</select>`, full: true })}
+      ${field({ id: "hev-date", name: "date", type: "date", label: S.date, attrs: 'required data-pick="date"' })}
+      ${field({ id: "hev-time", name: "time", label: S.time, control: `<select data-pick="time" required>${timeOptions(t, { placeholder: t.pick.chooseTime })}</select>` })}
+      ${field({ id: "hev-people", name: "people", type: "number", label: S.guests, attrs: `required min="1" max="300" value="10" inputmode="numeric" data-pick="number" data-unit-one="${esc(t.home.quick.person)}" data-unit-many="${esc(t.home.quick.persons)}"`, full: true })}
+    </div>
+    <div class="form-errors" role="alert" hidden data-form-errors>${esc(t.form.errorsTitle)}</div>
+    <div class="form-actions"><button class="btn btn-terra btn-lg" type="submit">${icon("whatsapp")}<span data-submit-label>${esc(S.submit)}</span></button></div>
+  </form>`;
+}
+
+// Why stay with us: six confirmed reasons (rooms.mjs, site.mjs), then the rest of the confirmed amenities as one quiet line.
+function whyStay(t, K) {
+  const L = t.lang;
+  const H = t.land.resort.hm;
+  const price = rooms.map((r) => r.price).find(Boolean) || "";
+  const [bOpen, bClose] = String(K.breakfast || "").split("–");
+  return `<section class="hm-sec hm-whystay" id="porque" aria-labelledby="why-title">
+  <div class="wrap">
+    <header class="hm-split-head">
+      <div>${hmLabel(H.whyLabel)}<h2 id="why-title" class="hm-h2" data-fade>${esc(H.whyTitle)}</h2></div>
+      <p class="hm-lead" data-fade>${esc(H.whyLead)}</p>
+    </header>
+    <ul class="hm-why-grid" data-stagger>${H.why.map(([ic, h, d], i) => `<li class="hm-why-i" style="--i:${i}"><span class="hm-why-ic">${icon(ic)}</span><h3>${esc(h)}</h3><p>${esc(fmt(d, { price, bOpen, bClose, close: K.close || "" }))}</p></li>`).join("")}</ul>
   </div>
 </section>`;
 }
@@ -900,127 +927,158 @@ export function home(t) {
   const L = t.lang;
   const LD = t.land;
   const RS = LD.resort;
+  const H = RS.hm;
   const K = kitchenHours() || {};
   // From the kitchen: a PROVISIONAL editorial selection for variety (NOT best-sellers: there are no sales data; confirm with Carlos).
   // Names, texts and prices come from menu.mjs only.
   const fdIds = ["grilled-fish", "saute-prawns", "lauhata-special-fried-rice", "steak-bitoque", "satay-main", "chicken-curry", "tom-yum-prawns", "grilled-chicken"];
   const fd = fdIds.map((id) => items.find((d) => d.id === id)).filter(Boolean);
-  const fdDish = (d) => {
+  const fdDish = (d, i) => {
     const verb = t.order.add;
-    return `<li class="kt-dish">
-      <div class="kt-dish-text"><div class="dl-head"><h3 class="dl-name">${esc(d.name)}</h3><i class="dl-leader" aria-hidden="true"></i><p class="dl-price"><b>${cardPrice(t, d)}</b></p></div>${d.description ? `<p class="kt-desc">${esc(d.description[L])}</p>` : ""}</div>
-      ${canOrder(d) ? `<button class="d-add kt-add" type="button" data-add="${d.id}" aria-label="${esc(verb)}: ${esc(d.name)}" title="${esc(verb)}"><span data-add-label>${icon("plus")}</span></button>` : ""}
+    return `<li class="hm-dish" style="--i:${i}">
+      <div class="hm-dish-text"><div class="hm-dish-head"><h3 class="hm-dish-name">${esc(d.name)}</h3><i class="hm-dish-leader" aria-hidden="true"></i><p class="hm-dish-price">${cardPrice(t, d)}</p></div>${d.description ? `<p class="hm-dish-desc">${esc(d.description[L])}</p>` : ""}</div>
+      ${canOrder(d) ? `<button class="d-add hm-add" type="button" data-add="${d.id}" aria-label="${esc(verb)}: ${esc(d.name)}" title="${esc(verb)}"><span data-add-label>${icon("plus")}</span></button>` : ""}
     </li>`;
   };
-  const door = (page, key, i) => `<a class="we-door" href="${href(page, L)}">
-      <span class="we-media">${figure(t, key, { sizes: "(min-width: 1100px) 24vw, (min-width: 700px) 30vw, 38vw", decorative: true })}</span>
-      <strong>${esc(RS.wlCards[i][0])}</strong>
-      <span class="we-line">${esc(RS.wlCards[i][1])}</span>
-      <span class="we-go">${esc(RS.wlCards[i][2])}</span>
-    </a>`;
-  const hoursLine = site.restaurantHours.map((h) => `${esc(h.days[L])} <b>${esc(h.hours)}</b>`).join('<i aria-hidden="true">, </i>');
+  const hoursLine = site.restaurantHours.map((h) => `${esc(h.days[L])} <b>${esc(h.hours)}</b>`).join('<i aria-hidden="true"> · </i>');
   const kinds = LD.eventsPage.kinds.slice(0, 4);
   const body = `
-<section class="cine-hero hx rs-hero" aria-labelledby="hero-title" data-hero>
+<section class="cine-hero hx hm-hero" aria-labelledby="hero-title" data-hero>
   <div class="hx-bg">${figure(t, "heroFilmCover", { eager: true, sizes: "100vw", decorative: false, art: [{ key: "heroPortrait", media: "(max-width: 860px) and (orientation: portrait)" }] })}
     ${site.heroVideo ? `<video class="hx-video" muted playsinline preload="none" disablepictureinpicture aria-hidden="true" tabindex="-1" data-hero-video data-src="${esc(site.heroVideo)}"></video>` : ""}</div>
   <div class="hx-shade" aria-hidden="true"></div>
-  <div class="wrap cine-content hx-content rs-hero-grid">
-    <div class="rs-hero-text">
-      <h1 id="hero-title" class="cine-title hx-title" data-split><span class="line">${esc(RS.heroTitle)}</span> <span class="line">${esc(RS.heroAccent)}</span></h1>
-      <p class="hx-line" data-fade style="--d:420ms">${esc(RS.heroLine)}</p>
-      <div class="hx-cta" data-fade style="--d:560ms"><a class="btn btn-terra btn-lg" href="${href("contact", L)}" data-book-open="table">${esc(t.home.hero.ctaTable)}</a><a class="btn btn-ghost-light btn-lg" href="${href("contact", L)}" data-book-open="room">${esc(t.home.hero.ctaRoom)}</a></div>
-    </div>
+  <div class="wrap hm-hero-in">
+    <p class="hm-kicker" data-fade style="--d:160ms">${H.kicker.split(" · ").map((p) => `<span>${esc(p)}</span>`).join('<span class="hm-kicker-dot" aria-hidden="true"> · </span>')}</p>
+    <h1 id="hero-title" class="hm-hero-title" data-split><span class="line">${esc(RS.heroTitle)}</span> <em class="line">${esc(RS.heroAccent)}</em></h1>
+    <p class="hm-hero-lead" data-fade style="--d:460ms">${esc(RS.heroLine)}</p>
+    <div class="hm-hero-cta" data-fade style="--d:600ms"><a class="btn btn-terra btn-lg" href="${href("contact", L)}" data-book-open="table">${icon("cutlery")}${esc(t.home.hero.ctaTable)}</a><a class="btn btn-ghost-light btn-lg" href="${href("contact", L)}" data-book-open="room">${icon("bed")}${esc(t.home.hero.ctaRoom)}</a></div>
   </div>
-  <div class="hx-scroll" aria-hidden="true" data-hx-scroll><i></i></div>
+  ${heroRail(t, K)}
   ${site.heroVideo ? `<button class="hx-toggle" type="button" hidden data-hero-toggle data-pause="${esc(RS.filmPause)}" data-play="${esc(RS.filmPlay)}" aria-label="${esc(RS.filmPause)}" title="${esc(RS.filmPause)}">${icon("pause")}${icon("play")}</button>` : ""}
 </section>
 
-${specialSection(t)}
-
-<section class="section we" id="bem-vindo" aria-labelledby="wl-title">
-  <div class="wrap we-grid">
-    <div class="we-intro">
-      <h2 id="wl-title" class="display">${esc(RS.wlTitle)}</h2>
-      <p class="we-lead">${esc(RS.wlBody)}</p>
-      <a class="text-link" href="${href("about", L)}">${esc(RS.wlCta)}</a>
-      <p class="wl-meta"><span class="wm">${icon("pin")}<span>${esc(t.land.beach.place)}</span></span>${hoursLine ? `<span class="wm">${icon("clock")}<span>${hoursLine}</span></span>` : ""}</p>
-    </div>
-    <div class="we-doors">${door("restaurant", "restaurantBeach", 0)}${door("stay", "stayGarden", 1)}${door("events", "sunsetGarden", 2)}</div>
+<section class="hm-why" id="especial" aria-labelledby="sp-title">
+  <div class="wrap">
+    <h2 id="sp-title" class="sr-only">${esc(RS.spTitle)}</h2>
+    <ul class="hm-facts" data-stagger>${RS.spItems.map(([h, p], i) => `<li class="hm-fact" style="--i:${i}"><span class="hm-fact-ic">${icon(SPECIAL_ICONS[i])}</span><h3>${esc(h)}</h3><p>${esc(p)}</p></li>`).join("")}</ul>
   </div>
 </section>
 
+<section class="hm-sec hm-welcome" id="bem-vindo" aria-labelledby="wl-title">
+  <div class="wrap hm-wl-grid">
+    <div class="hm-wl-text">
+      ${hmLabel(H.labels.welcome)}
+      ${hmTitle("wl-title", RS.wlTitle)}
+      <p class="hm-statement" data-fade>${esc(RS.wlBody)}</p>
+      <div class="hm-wl-body" data-fade style="--d:120ms">
+        <p>${esc(LD.culture.body)}</p>
+        <p>${esc(LD.aboutPage.chapters.peopleBody)}</p>
+      </div>
+      <div class="hm-wl-meta" data-fade style="--d:200ms">
+        <p><span class="hm-meta-i">${icon("pin")}<span>${esc(LD.beach.place)}</span></span>${hoursLine ? `<span class="hm-meta-i">${icon("clock")}<span>${hoursLine}</span></span>` : ""}</p>
+        <a class="text-link" href="${href("about", L)}">${esc(RS.wlCta)}${icon("arrow")}</a>
+      </div>
+    </div>
+    <div class="hm-wl-media">
+      <figure class="hm-wl-main" data-tide>${figure(t, "beachFront", { sizes: "(min-width: 960px) 44vw, 92vw" })}</figure>
+      <figure class="hm-wl-inset" data-fade style="--d:260ms">${figure(t, "sunsetGarden", { sizes: "(min-width: 960px) 18vw, 40vw" })}</figure>
+    </div>
+  </div>
+</section>
+
+${whyStay(t, K)}
 
 ${daySection(t)}
 
-<section class="section kt" id="cozinha" aria-labelledby="fd-title">
-  <div class="wrap kt-grid">
-    <div class="kt-intro">
-      <h2 id="fd-title" class="display">${esc(RS.fdTitle)}</h2>
-      <p class="kt-lead">${esc(RS.fdLead)}</p>
-      <div class="kt-actions"><a class="btn btn-terra" href="${href("contact", L)}" data-book-open="table">${esc(t.home.hero.ctaTable)}</a><a class="text-link" href="${href("restaurant", L, "#ementa")}">${esc(RS.fdCta)}</a></div>
-      <dl class="kt-meals">
-        <div><dt>${esc(RS.meals[0][0])}</dt><dd><b>${esc(K.breakfast)}</b>${esc(RS.meals[0][1])}</dd></div>
-        <div><dt>${esc(RS.meals[1][0])}</dt><dd><b>${esc(K.lunch)}–${esc(K.dinner)}</b>${esc(RS.meals[1][1])}</dd></div>
-      </dl>
-    </div>
-    <div class="kt-col">
-      <ul class="kt-list">${fd.map(fdDish).join("")}</ul>
+<section class="hm-sec hm-kitchen" id="cozinha" aria-labelledby="fd-title">
+  <div class="wrap hm-kt-grid">
+    <header class="hm-kt-head">
+      ${hmLabel(H.labels.kitchen)}
+      ${hmTitle("fd-title", RS.fdTitle)}
+      <p class="hm-lead" data-fade>${esc(RS.fdLead)}</p>
+      <div class="hm-actions" data-fade style="--d:200ms"><a class="btn btn-terra" href="${href("contact", L)}" data-book-open="table">${esc(t.home.hero.ctaTable)}</a><a class="text-link" href="${href("restaurant", L, "#ementa")}">${esc(RS.fdCta)}${icon("arrow")}</a></div>
+    </header>
+    <div class="hm-kt-menu">
+      <div class="hm-menu-card">
+        <p class="hm-menu-label"><span>${esc(H.dishesLabel)}</span><span aria-hidden="true">USD</span></p>
+        <ul class="hm-dishes" data-stagger>${fd.map(fdDish).join("")}</ul>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="section rq" id="quartos" aria-labelledby="stay-title">
+<section class="hm-sec hm-rooms" id="quartos" aria-labelledby="stay-title">
   <div class="wrap">
-    <div class="rq-head">
-      <h2 id="stay-title" class="display">${esc(RS.roomsTitle)}</h2>
-      <p>${esc(RS.roomsLead)}</p>
+    <header class="hm-split-head">
+      <div>${hmLabel(H.labels.rooms)}${hmTitle("stay-title", RS.roomsTitle)}</div>
+      <p class="hm-lead" data-fade>${esc(RS.roomsLead)}</p>
+    </header>
+    ${homeRooms(t)}
+    <div class="hm-rooms-foot">
+      <p>${esc(t.stay.requestNote)} ${esc(t.stay.insideNote)}</p>
+      <a class="btn btn-outline" href="${href("stay", L, "#comparar")}">${esc(RS.roomsAll)}</a>
     </div>
-    ${roomPair(t)}
-  </div>
-</section>
-
-<section class="section ofs" aria-labelledby="ofs-title">
-  <div class="wrap">
-    <h2 id="ofs-title" class="sr-only">${esc(RS.offersTitle)}</h2>
-    ${lodgingBlock(t)}
-  </div>
-</section>
-
-<section class="cl" id="experiencias" aria-labelledby="ex-title">
-  <figure class="cl-photo">${figure(t, "sunsetSea", { sizes: "100vw", cls: "drift" })}</figure>
-  <div class="wrap">
-    <div class="cl-card" data-rise>
-      <svg class="cl-mark" viewBox="0 0 64 28" aria-hidden="true"><path d="M8 22h48" /><path d="M18 22a14 14 0 0 1 28 0" /><path d="M32 3v4M15 9l2.8 2.8M49 9l-2.8 2.8" /></svg>
-      <h2 id="ex-title" class="cl-title">${esc(RS.expTitle)}</h2>
-      <p class="cl-lead">${esc(RS.expLead)}</p>
-      <ul class="cl-kinds">${kinds.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>
-      <a class="btn btn-terra btn-lg" href="${href("events", L, "#pedido")}">${esc(RS.ctaEvent)}</a>
-      <p class="cl-note">${esc(RS.expNote)}</p>
+    <div class="hm-offers" aria-labelledby="ofs-title">
+      <h2 id="ofs-title" class="sr-only">${esc(RS.offersTitle)}</h2>
+      ${lodgingBlock(t)}
     </div>
   </div>
 </section>
 
-<section class="section ar" id="arredores" aria-labelledby="sx-title">
-  <div class="wrap ar-grid">
-    <div class="ar-copy">
-      <h2 id="sx-title" class="display">${esc(RS.dsTitle)}</h2>
-      <p>${esc(LD.aboutPage.chapters.coastBody)}</p>
-      <a class="btn btn-sea" href="${href("discover", L)}">${esc(RS.dsCta)}</a>
+<section class="hm-celebrate" id="experiencias" aria-labelledby="ex-title">
+  <figure class="hm-cel-photo">${figure(t, "sunsetSea", { sizes: "100vw", cls: "drift" })}</figure>
+  <div class="hm-cel-shade" aria-hidden="true"></div>
+  <div class="wrap hm-cel-grid">
+    <div class="hm-cel-in">
+      ${hmLabel(H.labels.celebrate, "is-light")}
+      ${hmTitle("ex-title", RS.expTitle, { light: true })}
+      <p class="hm-lead is-light" data-fade>${esc(RS.expLead)}</p>
+      <ul class="hm-kinds" data-stagger>${kinds.map((k, i) => `<li style="--i:${i}">${esc(k)}</li>`).join("")}</ul>
+      <a class="text-link on-dark hm-cel-more" href="${href("events", L)}" title="${esc(RS.ctaEvent)}">${esc(H.invMore)}${icon("arrow")}</a>
     </div>
-    <div class="ar-mosaic">
-      <figure class="ar-a" data-tide>${figure(t, "coastVillage", { sizes: "(min-width: 900px) 38vw, 80vw" })}</figure>
-      <figure class="ar-b" data-tide>${figure(t, "seaCanoe", { sizes: "(min-width: 900px) 22vw, 48vw" })}</figure>
-      <figure class="ar-c" data-tide>${figure(t, "ruinsAerial", { sizes: "(min-width: 900px) 22vw, 48vw" })}</figure>
+    <article class="hm-inv" aria-labelledby="inv-title" data-fade style="--d:160ms">
+      <div class="hm-inv-in">
+        <svg class="hm-inv-mark" viewBox="0 0 64 28" aria-hidden="true"><path d="M8 22h48" /><path d="M18 22a14 14 0 0 1 28 0" /><path d="M32 3v4M15 9l2.8 2.8M49 9l-2.8 2.8" /></svg>
+        <p class="hm-inv-k">${esc(H.invLabel)}</p>
+        <h3 class="hm-inv-title" id="inv-title">${esc(H.invTitle)}</h3>
+        <p class="hm-inv-lead">${esc(H.invLead)}</p>
+        ${homeEventForm(t)}
+        <p class="hm-inv-note">${esc(H.invNote)}</p>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section class="hm-sec hm-around" id="arredores" aria-labelledby="sx-title">
+  <div class="wrap hm-ar-grid">
+    <div class="hm-ar-copy">
+      ${hmLabel(H.labels.around)}
+      ${hmTitle("sx-title", RS.dsTitle)}
+      <p class="hm-lead" data-fade>${esc(LD.aboutPage.chapters.coastBody)}</p>
+      <div class="hm-actions" data-fade style="--d:120ms"><a class="btn btn-outline" href="${href("discover", L)}">${esc(RS.dsCta)}${icon("arrow")}</a></div>
+    </div>
+    <div class="hm-ar-collage">
+      <figure class="hm-print hm-print-a" data-fade>${figure(t, "coastVillage", { sizes: "(min-width: 900px) 30vw, 70vw" })}<figcaption>${esc(H.arCaps[0])}</figcaption></figure>
+      <figure class="hm-print hm-print-b" data-fade style="--d:140ms">${figure(t, "seaCanoe", { sizes: "(min-width: 900px) 24vw, 52vw" })}<figcaption>${esc(H.arCaps[1])}</figcaption></figure>
+      <figure class="hm-print hm-print-c" data-fade style="--d:260ms">${figure(t, "ruinsAerial", { sizes: "(min-width: 900px) 24vw, 52vw" })}<figcaption>${esc(H.arCaps[2])}</figcaption></figure>
     </div>
   </div>
 </section>
 
-${reviewsSection(t)}
+${homeReviews(t)}
 
-${finalSection(t, "coastMountains", { panel: true })}
+<section class="hm-sec hm-faq" id="perguntas" aria-labelledby="fq-title">
+  <div class="wrap hm-faq-wrap">
+    <header class="hm-faq-head">
+      ${hmLabel(H.labels.faq)}
+      ${hmTitle("fq-title", t.faq.title)}
+    </header>
+    <div class="faq hm-faq-list">${FAQ_HOME.map(([c, i]) => t.faq.cats[c].items[i]).map((it) => `<details name="faq-home"><summary><span>${esc(it.q)}</span>${icon("plus")}</summary><div class="faq-a"><p>${esc(faqFill(t, it.a))}</p></div></details>`).join("")}</div>
+    <a class="btn btn-outline" href="${href("contact", L, "#faq")}">${esc(RS.faqAll)}</a>
+  </div>
+</section>
 
-${faqTeaser(t)}`;
+${finalSection(t, "coastMountains", { panel: true })}`;
   return {
     page: "home",
     title: t.meta.home.title,
@@ -1143,6 +1201,10 @@ ${pageHero(t, {
   pos: "62% 55%",
   ctas: `<div class="btn-row"><a class="btn btn-terra btn-lg" href="${href("contact", L)}" data-book-open="room">${esc(t.home.hero.ctaRoom)}</a><a class="btn btn-ghost-light btn-lg" href="#quartos">${esc(t.home.two.stayLink)}</a></div>`,
 })}
+
+<section class="stay-bar" aria-label="${esc(t.home.quick.label)}">
+  <div class="wrap">${bookingCard(t, { prefix: "sb", bar: true })}</div>
+</section>
 
 <section class="section rooms-stay" id="quartos" aria-labelledby="rooms-title">
   <div class="wrap">
@@ -1435,42 +1497,38 @@ export function notFound(t) {
   };
 }
 
-const DAY_FRAMES = ["stayWalkway", "beachFront", "sunsetPalmsHigh"];
+const DAY_FRAMES = ["stayWalkway", "restaurantBeach", "sunsetPalmsHigh"];
 // Opening and closing times of the kitchen, from site.restaurantHours ("08:00–10:00").
 function kitchenHours() {
   const span = (h) => (h && String(h.hours).match(/(\d{1,2}:\d{2})\D+(\d{1,2}:\d{2})/)) || [];
   const [b, m] = site.restaurantHours.map(span);
   return b && m ? { breakfast: `${b[1]}–${b[2]}`, lunch: m[1], dinner: m[2], open: b[1], close: m[2] } : null;
 }
-// A day at Lauhata. On a laptop or larger screen with motion allowed, the section is a fixed full-screen picture (CSS position: sticky in a
-// taller box) while scrolling carries the visitor through breakfast, lunch and dinner; a hairline at the bottom shows how far the day has
-// gone, and its three labels jump to a meal. Normal scrolling resumes as soon as the box ends: nothing is captured or slowed down.
-// On a phone, on a short screen or with reduced motion, the same content is one picture and the three meals as a list.
-// The hours come from site.mjs.
+// A day at Lauhata (Nov 2026): one screen, three photographs side by side (breakfast, lunch, dinner), each with its hours from site.mjs
+// and one line. On a real pointer the photograph under it widens; on a phone the three are a row to swipe. Nothing is pinned and no script
+// runs: this is now the one place on the home page with the meal hours. The dinner card carries today's sunset (main.js fills [data-sunset]).
 function daySection(t) {
   const D = t.land.day;
   const K = kitchenHours();
   if (!K) return "";
+  const H = t.land.resort.hm;
   const when = (s) => (s.hours === "breakfast" ? K.breakfast : s.hours === "lunch" ? fmt(D.from, { t: K.lunch }) : fmt(D.until, { t: K.dinner }));
-  return `<section class="day" id="dia" aria-labelledby="day-title" data-day>
-  <div class="day-pin">
-    <div class="day-bg">${D.steps.map((s, i) => `<div class="day-frame${i ? "" : " is-on"}" data-day-frame>${figure(t, DAY_FRAMES[i], { sizes: "100vw", decorative: i > 0 })}</div>`).join("")}</div>
-    <div class="day-shade" aria-hidden="true"></div>
-    <div class="wrap day-inner">
-      <header class="day-head">
-        <h2 id="day-title" class="day-title">${esc(D.title)}</h2>
-        <p class="day-lead">${esc(fmt(D.lead, K))}</p>
-      </header>
-      <ol class="day-steps">${D.steps.map((s, i) => `<li class="day-step${i ? "" : " is-on"}" data-day-step>
-        <h3 class="ds-name">${esc(s.t)}</h3>
-        <p class="ds-when"><span class="di-when">${esc(when(s))}</span>${s.hours === "dinner" ? `<span class="ds-sun" data-sunset hidden></span>` : ""}</p>
+  return `<section class="hm-day" id="dia" aria-labelledby="day-title">
+  <div class="wrap">
+    <header class="hm-day-head">
+      <div>${hmLabel(H.labels.day, "is-light")}<h2 id="day-title" class="hm-h2 is-light" data-fade>${esc(D.title)}</h2></div>
+      <p class="hm-lead is-light" data-fade>${esc(fmt(D.lead, K))}</p>
+    </header>
+    <ol class="hm-acc" data-accordion data-default="${D.steps.length - 1}" aria-label="${esc(D.progress)}">${D.steps.map((s, i) => `<li class="hm-acc-panel is-${s.hours}" data-day-step data-acc-panel tabindex="0" aria-label="${esc(s.t)}: ${esc(when(s))}">
+      <div class="hm-acc-frame"><div class="hm-acc-media">${figure(t, DAY_FRAMES[i], { sizes: "(min-width: 900px) 56vw, 92vw", decorative: true })}</div><span class="hm-acc-shade" aria-hidden="true"></span></div>
+      <span class="hm-acc-tab" aria-hidden="true">${esc(s.t)}</span>
+      <div class="hm-acc-tx">
+        <p class="ds-when"><span class="di-when">${esc(when(s))}</span></p>
+        <h3 class="ds-name"><span class="hm-acc-bar" aria-hidden="true"></span>${esc(s.t)}</h3>
         <p class="ds-text">${esc(s.d)}</p>
-      </li>`).join("")}</ol>
-      <nav class="day-progress" aria-label="${esc(D.progress)}">
-        <ol>${D.steps.map((s, i) => `<li><button type="button" data-day-item data-day-go="${i}"${i ? "" : ' aria-current="step"'}><span class="dp-name">${esc(s.t)}</span><span class="dp-when">${esc(when(s))}</span></button></li>`).join("")}</ol>
-        <span class="dp-track" aria-hidden="true"><i class="dp-fill" data-day-fill></i></span>
-      </nav>
-    </div>
+        ${s.hours === "dinner" ? `<p class="hm-day-sun"><span data-sunset hidden></span></p>` : ""}
+      </div>
+    </li>`).join("")}</ol>
   </div>
 </section>`;
 }

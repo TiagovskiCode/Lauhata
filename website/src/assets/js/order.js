@@ -560,36 +560,71 @@
     sentinel.className = "menu-bar-mark";
     bar.before(sentinel);
     new IntersectionObserver(([e]) => bar.classList.toggle("is-stuck", !e.isIntersecting && e.boundingClientRect.top < 200), { rootMargin: "-90px 0px 0px 0px" }).observe(sentinel);
-    // ---------- LineSidebar (React Bits, ported): the categories lean toward the pointer ----------
-    function kick() { if (lsOn()) requestAnimationFrame(() => startLs()); }
-    var lsItems, lsTarget, lsCur, lsRaf = 0, lsLast = 0;
-    function lsOn() { return side.matches && !reduced && window.matchMedia("(hover: hover) and (pointer: fine)").matches; }
-    function lsInit() { lsItems = [...nav.querySelectorAll(".ls-item")]; lsTarget = lsItems.map(() => 0); lsCur = lsItems.map(() => 0); }
+    // ---------- LineSidebar (React Bits, ported to plain JS) ----------
+    // Each category carries --effect (0..1): its colour, the slide of its label and the length of its marker all read it. The target of
+    // each item is the largest of: the pointer's vertical proximity (mouse or pen, within LS.radius, smoothstep falloff), keyboard focus
+    // (1), and being the category in view (1). One requestAnimationFrame loop eases every item toward its target with frame-rate
+    // independent smoothing and stops by itself once all have settled; nothing runs at rest. Corrections to the original: the active item
+    // never depends on the pointer; keyboard focus counts like the pointer; hidden (filtered) items rest at 0; with reduced motion the
+    // values are written at once (no loop, the active item still marked); on the narrow layout the effect is cleared.
+    const LS = { radius: 100, smoothing: 100 };
+    const lsEase = (x) => x * x * (3 - 2 * x);
+    const lsHover = window.matchMedia("(hover: hover) and (pointer: fine)");
+    let lsItems = [], lsTarget = [], lsCur = [], lsFocus = -1, lsRaf = 0, lsLast = 0;
+    const lsOn = () => side.matches;
+    function lsInit() { lsItems = [...nav.querySelectorAll(".ls-item")]; lsTarget = lsItems.map(() => 0); lsCur = lsItems.map((_, i) => lsCur[i] || 0); }
+    const lsGoal = (i) => (lsItems[i].hidden ? 0 : Math.max(lsTarget[i] || 0, lsFocus === i ? 1 : 0, lsItems[i].querySelector('[aria-current="true"]') ? 1 : 0));
     function lsFrame(now) {
       const dt = Math.min((now - lsLast) / 1000, 0.05); lsLast = now;
-      const k = 1 - Math.exp(-dt / 0.1); // 100 ms smoothing
+      const k = 1 - Math.exp(-dt / (LS.smoothing / 1000));
       let moving = false;
       lsItems.forEach((li, i) => {
-        const active = li.querySelector('[aria-current="true"]') ? 1 : 0;
-        const target = Math.max(lsTarget[i] || 0, active);
-        const next = lsCur[i] + (target - lsCur[i]) * k;
-        const settled = Math.abs(target - next) < 0.0015;
-        lsCur[i] = settled ? target : next;
+        const goal = lsGoal(i);
+        const next = lsCur[i] + (goal - lsCur[i]) * k;
+        const settled = Math.abs(goal - next) < 0.0015;
+        lsCur[i] = settled ? goal : next;
         li.style.setProperty("--effect", lsCur[i].toFixed(4));
         if (!settled) moving = true;
       });
       lsRaf = moving ? requestAnimationFrame(lsFrame) : 0;
     }
-    function startLs() { if (!lsItems) lsInit(); if (lsRaf) cancelAnimationFrame(lsRaf); lsLast = performance.now(); lsRaf = requestAnimationFrame(lsFrame); }
-    const list2 = $("ul", nav);
-    list2.addEventListener("pointermove", (e) => {
-      if (!lsOn() || e.pointerType !== "mouse") return;
-      if (!lsItems) lsInit();
-      const top = list2.getBoundingClientRect().top, y = e.clientY - top;
-      lsItems.forEach((li, i) => { const c = li.offsetTop + li.offsetHeight / 2; const p = Math.max(0, 1 - Math.abs(y - c) / 100); lsTarget[i] = p * p * (3 - 2 * p); });
-      startLs();
+    function lsRun() {
+      if (!lsOn()) return;
+      if (lsItems.length !== nav.querySelectorAll(".ls-item").length) lsInit();
+      if (reduced) { lsItems.forEach((li, i) => { lsCur[i] = lsGoal(i); li.style.setProperty("--effect", String(lsCur[i])); }); return; }
+      if (lsRaf) return; // the loop that is already running reads the new targets
+      lsLast = performance.now();
+      lsRaf = requestAnimationFrame(lsFrame);
+    }
+    function lsClear() {
+      if (lsRaf) cancelAnimationFrame(lsRaf);
+      lsRaf = 0;
+      lsTarget = lsTarget.map(() => 0);
+      lsCur = lsCur.map(() => 0);
+      lsItems.forEach((li) => li.style.setProperty("--effect", "0"));
+    }
+    function kick() { lsRun(); }
+    lsInit();
+    list.addEventListener("pointermove", (e) => {
+      if (!lsOn() || e.pointerType === "touch" || !lsHover.matches) return;
+      const y = e.clientY - list.getBoundingClientRect().top;
+      lsItems.forEach((li, i) => { const c = li.offsetTop + li.offsetHeight / 2; lsTarget[i] = lsEase(Math.max(0, 1 - Math.abs(y - c) / LS.radius)); });
+      lsRun();
     });
-    list2.addEventListener("pointerleave", () => { if (!lsItems) return; lsTarget = lsTarget.map(() => 0); startLs(); });
+    list.addEventListener("pointerleave", () => { lsTarget = lsTarget.map(() => 0); lsRun(); });
+    nav.addEventListener("focusin", (e) => { lsFocus = lsItems.indexOf(e.target.closest(".ls-item")); lsRun(); });
+    nav.addEventListener("focusout", () => { lsFocus = -1; lsRun(); });
+    // Up and down arrows move between the categories, like a list.
+    nav.addEventListener("keydown", (e) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (!step || !side.matches) return;
+      const shown = links.filter((a) => !a.closest("li").hidden);
+      const i = shown.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      shown[(i + step + shown.length) % shown.length].focus();
+    });
+    side.addEventListener("change", () => { if (lsOn()) { lsInit(); lsRun(); } else lsClear(); });
     apply();
   }
 
